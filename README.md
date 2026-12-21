@@ -91,10 +91,26 @@ sets them as individual impersonation headers on the request.
 
 **What it does:**
 
-1. Reads `X-Auth-Request-Email` and sets it as `Impersonate-User`
-2. Reads `X-Auth-Request-Groups` (comma-separated), splits it, and adds each
-   value as a separate `Impersonate-Group` header
-3. Always appends `system:authenticated` (configurable)
+1. Reads the source user and groups headers
+2. Strips every `Impersonate-*` header (`Impersonate-User`,
+   `Impersonate-Group`, `Impersonate-Uid`, `Impersonate-Extra-*`) and the
+   source and target headers, including non-canonical spellings
+3. Rejects the request with 401 if the saved user value is empty or
+   whitespace-only. Any other identity is copied unchanged
+4. Sets `Impersonate-User` from the saved user value
+5. Splits the saved groups header on the separator, trims each token, skips
+   empty tokens, and adds each as a separate `Impersonate-Group` header
+6. Always appends `system:authenticated` (configurable)
+
+`source_user`, `source_groups`, `target_user`, and `target_group` must be
+four distinct header names. Matching ignores case, so a route that uses the
+same trusted header for `source_user` and `target_user` fails provisioning.
+Source headers must sit outside the `Impersonate-*` family. Each
+`always_include` entry must be nonblank.
+
+The handler deletes the source headers before the next handler runs. A later
+handler that needs the raw auth-proxy values should read the generated target
+headers, or capture the source values before `impersonate`.
 
 #### Caddyfile syntax
 
@@ -106,6 +122,13 @@ With defaults (Kubernetes API impersonation):
 
 ```caddyfile
 route {
+    # Defense-in-depth: strip source headers before forward_auth.
+    # On Caddy v2.11.4+ copy_headers deletes the client value before
+    # re-setting from the auth response, but these directives protect
+    # older versions and non-forward_auth deployments.
+    request_header -X-Auth-Request-Email
+    request_header -X-Auth-Request-Groups
+
     forward_auth 127.0.0.1:6000 {
         uri /oauth2/auth
         copy_headers X-Auth-Request-Email X-Auth-Request-Groups
@@ -119,6 +142,10 @@ With custom target headers (e.g. for namespace-lister):
 
 ```caddyfile
 route {
+    # Defense-in-depth (see note above)
+    request_header -X-Auth-Request-Email
+    request_header -X-Auth-Request-Groups
+
     forward_auth 127.0.0.1:6000 {
         uri /oauth2/auth
         copy_headers X-Auth-Request-Email X-Auth-Request-Groups
