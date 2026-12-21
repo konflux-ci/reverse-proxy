@@ -43,7 +43,13 @@ Kubernetes symlink rotations.
 
 ### impersonate (`http.handlers.impersonate`)
 
-- Source: `impersonate/impersonate.go` (~240 lines)
+- Source: `impersonate/impersonate.go`
+- Strips every `Impersonate-*` header and the source and target headers,
+  including non-canonical spellings, before writing targets
+- Returns 401 when the source user header is empty or whitespace-only; a
+  non-blank identity is forwarded unchanged
+- `Provision` rejects overlapping header names (case-insensitive), source
+  headers in the `Impersonate-*` family, and blank `always_include` entries
 - Reads `X-Auth-Request-Email` → sets `Impersonate-User`
 - Reads `X-Auth-Request-Groups` (comma-separated) → splits into separate
   `Impersonate-Group` headers
