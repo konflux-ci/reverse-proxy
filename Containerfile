@@ -1,4 +1,4 @@
-FROM registry.access.redhat.com/hi/go@sha256:2895f36fd32de782500768d4447eadcc03912036576430c8e1ffbc999dff97f8 AS builder
+FROM registry.access.redhat.com/hi/go@sha256:8baf89b47f9941f4e88ea3bd5bebfe99aa1e07445f097bc3600436b0210d280f AS builder
 ARG TARGETOS
 ARG TARGETARCH
 
